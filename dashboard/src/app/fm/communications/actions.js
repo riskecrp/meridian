@@ -24,6 +24,7 @@ const MAX_MESSAGE = 4000;      // Discord embed description limit is 4096
 const MAX_LINK = 2000;
 const MAX_IMAGE_BASE64 = 16 * 1024 * 1024;
 const EMBED_COLOR = 0xa07ef5;
+const FACTION_FACING_SENDER = 'Faction Management';
 
 const TARGET_COLUMNS = `f.id AS faction_id, f.name, f.tier,
        bsc.id AS config_id, bsc.guild_id, bsc.guild_name,
@@ -252,7 +253,8 @@ export async function sendAnnouncement(configIds, message, postToFM = false, cha
     title: 'A Message from Faction Management',
     description: text,
     color: EMBED_COLOR,
-    footer: { text: `Sent by ${actor.name}` },
+    // Factions see the team, not the individual; the FM copy below names who sent it.
+    footer: { text: `Sent by ${FACTION_FACING_SENDER}` },
     timestamp: new Date().toISOString(),
   };
 
@@ -294,6 +296,7 @@ export async function sendAnnouncement(configIds, message, postToFM = false, cha
         ...(results.length ? deliveryFields(results) : []),
         { name: 'Channel', value: label, inline: true },
       ],
+      footer: { text: `Sent by ${actor.name}` },
     };
     if (wantFM) {
       postedToFM = await sendPing('comms.announcement.fm', '', { embeds: [mirror] });
@@ -373,7 +376,7 @@ export async function sendICCommunication(configIds, link, message, channelType 
     title: 'A Message from Meridian',
     color: EMBED_COLOR,
     image: { url },
-    footer: { text: `Sent by ${actor.name}` },
+    footer: { text: `Sent by ${FACTION_FACING_SENDER}` },
     timestamp: new Date().toISOString(),
   };
   if (text) icEmbed.description = text;
