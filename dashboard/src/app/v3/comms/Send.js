@@ -80,7 +80,7 @@ export function Recipients({ targets, ct, setCt, selected, setSelected, isL3 }) 
 // delivered comes back ok:false with the per-faction reasons, and is shown red.
 export function Result({ r, ic = false }) {
   if (!r) return null;
-  const mirrorNote = r.mirrored ? (ic ? " · filed in the FM IC log" : r.postedToFM ? " · posted in FM Discord" : " · copied to the FM log") : "";
+  const mirrorNote = (r.postedToFM && !r.fmOnly ? " · posted in FM Discord" : "") + (r.failureReported ? " · failure reported in Meridian Database" : "");
   return (
     <div className={r.ok ? "notice" : "err"}>
       <b>{r.ok ? (r.fmOnly ? "✓ Posted in FM Discord" : `✓ Sent to ${r.sent} of ${r.total} ${r.channelLabel || ""} channel${r.total !== 1 ? "s" : ""}${mirrorNote}`) : `✗ ${r.error}`}</b>
@@ -166,7 +166,6 @@ export function IC({ targets, isL3, presetFaction }) {
           <div className="stack">
             <div className="field"><textarea rows={4} placeholder="Optional accompanying message…" value={message} onChange={e => setMessage(e.target.value)} /></div>
             <div className="preview"><b>A Message from Meridian</b>{message.trim() ? `\n\n${message.trim()}` : ""}{link.trim() ? "\n\n[image renders here]" : "\n\nUpload an image above to attach it"}</div>
-            <div className="faint tiny">FM IC log channel receives: the image, the caption and which factions it reached or failed.</div>
             <div className="row"><Button disabled={busy || !link.trim() || !selected.size} onClick={send}>{busy ? "Sending…" : `Send → ${selected.size} faction${selected.size !== 1 ? "s" : ""} · ${chLabel(ct)}`}</Button></div>
             <Result r={result} ic />
           </div>

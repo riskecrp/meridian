@@ -21,7 +21,7 @@ const TABS = [
 const ALIASES = { announcement: "announce", announcements: "announce", "ic-communication": "ic", "send-history": "history", sends: "history", feedbacks: "feedback" };
 const SUB = {
   announce: "A Message from Faction Management — to the command or faction-wide channels of the factions you oversee.",
-  ic: "An in-character image memo from Meridian, filed in the FM IC log.",
+  ic: "An in-character image memo from Meridian.",
   history: "Every send with its delivery report; retry the factions that failed.",
   feedback: "Player feedback from the roleplay form — worked in #fm-feedback, tracked here.",
 };

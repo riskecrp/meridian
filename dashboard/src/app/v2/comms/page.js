@@ -72,7 +72,7 @@ function Recipients({ targets, ct, setCt, selected, setSelected, isL3 }) {
 // delivered comes back ok:false with the per-faction reasons, and is shown red.
 function Result({ r, ic = false }) {
   if (!r) return null;
-  const mirrorNote = r.mirrored ? (ic ? " · filed in the FM IC log" : r.postedToFM ? " · posted in FM Discord" : " · copied to the FM log") : "";
+  const mirrorNote = (r.postedToFM && !r.fmOnly ? " · posted in FM Discord" : "") + (r.failureReported ? " · failure reported in Meridian Database" : "");
   return (
     <div style={{ marginTop: 14, padding: "12px 14px", borderRadius: 8, background: r.ok ? "var(--good-bg)" : "var(--rose-bg)", border: `1px solid ${r.ok ? "color-mix(in srgb,var(--good) 30%,transparent)" : "color-mix(in srgb,var(--rose) 30%,transparent)"}` }}>
       {r.ok
@@ -196,7 +196,6 @@ function IC({ targets, isL3 }) {
           <div className="hd"><div className="t">Message <span style={{ color: "var(--ink-3)", fontWeight: 400, textTransform: "none" }}>(optional)</span></div></div>
           <textarea className="filter-inp" rows={4} placeholder="Optional accompanying message…" value={message} onChange={e => setMessage(e.target.value)} style={{ marginTop: 6 }} />
           <div className="codeblock" style={{ color: "var(--ink-1)", marginTop: 10 }}><b style={{ color: "var(--ink-0)" }}>A Message from Meridian</b>{message.trim() ? `\n\n${message.trim()}` : ""}{link.trim() ? "\n\n[image renders here]" : "\n\nUpload an image above to attach it"}</div>
-          <div style={{ fontSize: 10.5, color: "var(--ink-3)", marginTop: 6 }}>FM IC log channel receives: the image, the caption and which factions it reached or failed.</div>
           <div style={{ marginTop: 12 }}><button className="btn" disabled={sending || !link.trim() || !selected.size} onClick={send} style={{ opacity: sending || !link.trim() || !selected.size ? 0.45 : 1 }}>{sending ? "Sending…" : `Send → ${selected.size} faction${selected.size !== 1 ? "s" : ""} · ${chLabel(ct)}`}</button></div>
           <Result r={result} ic />
         </div>

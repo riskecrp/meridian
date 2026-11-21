@@ -2,7 +2,7 @@
 import { query, run, transaction } from "../../../lib/db.js";
 import { requireActor } from "../../../lib/requireActor.js";
 import { logAudit } from "../../../lib/audit.js";
-import { pingChannel, sendPing, sendDiscord } from "../../../lib/pings.js";
+import { pingChannel, sendPing } from "../../../lib/pings.js";
 import { writableFactionIds } from "../../../lib/access.js";
 import { str, toInt, oneOf, fail } from "../../../../../shared/validate.js";
 
@@ -11,9 +11,10 @@ import { str, toInt, oneOf, fail } from "../../../../../shared/validate.js";
  *   - Sending needs L2+. A team lead may message only the factions led by
  *     someone on their team (lib/access.js); L3 may message every faction.
  *     Lead Storytellers and Event Team cannot send (or see this area).
- *   - Every send — delivered, partly delivered or failed — is mirrored to the
- *     FM log route (comms.announcement.fm / comms.ic.fm) listing delivered and
- *     failed factions separately, so leadership always sees what went out.
+ *   - Every send is recorded in Send History. Discord only hears about it when
+ *     a delivery failed (comms.failed, with the delivered/failed breakdown) or,
+ *     for announcements, when "Also post in FM Discord" was ticked
+ *     (comms.announcement.fm).
  *   - A send that attempts nothing (no channel configured for the chosen type)
  *     is rejected up front and never logged as a send.
  */
@@ -155,6 +156,24 @@ function deliveryFields(results) {
   ];
 }
 
+// A send with any failed delivery is reported on the comms.failed route with
+// the delivered/failed breakdown. Fully delivered sends post nothing here —
+// they live in Send History. Returns whether the report was posted.
+async function reportFailure({ kind, actor, label, text, results, image }) {
+  const sent = results.filter(r => r.ok).length;
+  if (sent === results.length) return false;
+  const embed = {
+    title: sent > 0 ? `${kind} partly delivered` : `${kind} FAILED — nothing delivered`,
+    description: text || undefined,
+    color: 0xe5484d,
+    fields: [...deliveryFields(results), { name: 'Channel', value: label, inline: true }],
+    footer: { text: `Sent by ${actor.name}` },
+    timestamp: new Date().toISOString(),
+  };
+  if (image) embed.image = { url: image };
+  return sendPing('comms.failed', '', { embeds: [embed], allowedMentions: { parse: [] } });
+}
+
 // Persist one send event + its per-delivery outcomes so the Communications
 // History panel can replay who was reached and what failed. Best-effort: a
 // logging failure must never break an otherwise-successful send.
@@ -253,7 +272,7 @@ export async function sendAnnouncement(configIds, message, postToFM = false, cha
     title: 'A Message from Faction Management',
     description: text,
     color: EMBED_COLOR,
-    // Factions see the team, not the individual; the FM copy below names who sent it.
+    // Factions see the team, not the individual; FM-internal posts name who sent it.
     footer: { text: `Sent by ${FACTION_FACING_SENDER}` },
     timestamp: new Date().toISOString(),
   };
@@ -276,37 +295,18 @@ export async function sendAnnouncement(configIds, message, postToFM = false, cha
     );
   }
 
-  // FM mirror (policy 6): every send is copied to the FM announcement route
-  // with a delivery report. When leadership ticked "Also post in FM Discord"
-  // the copy carries the route's role mention (a real announcement TO FM);
-  // otherwise it is a quiet log entry.
-  const sent = results.filter(r => r.ok).length;
-  const fmChannel = pingChannel('comms.announcement.fm');
+  // The FM Discord gets the announcement only when leadership ticked
+  // "Also post in FM Discord" (with the route's role mention). Successful sends
+  // are otherwise recorded in Send History only.
   let postedToFM = false;
   let fmError = '';
-  let mirrored = false;
-  if (fmChannel) {
-    const mirror = {
-      ...embed,
-      title: wantFM && !targets.length ? 'A Message from Faction Management'
-        : sent === results.length ? 'Announcement sent to factions'
-        : sent > 0 ? 'Announcement partly delivered'
-        : 'Announcement FAILED — nothing delivered',
-      fields: [
-        ...(results.length ? deliveryFields(results) : []),
-        { name: 'Channel', value: label, inline: true },
-      ],
-      footer: { text: `Sent by ${actor.name}` },
-    };
-    if (wantFM) {
-      postedToFM = await sendPing('comms.announcement.fm', '', { embeds: [mirror] });
-      mirrored = postedToFM;
+  if (wantFM) {
+    if (pingChannel('comms.announcement.fm')) {
+      postedToFM = await sendPing('comms.announcement.fm', '', { embeds: [{ ...embed, footer: { text: `Sent by ${actor.name}` } }] });
       if (!postedToFM) fmError = 'FM Discord post failed';
     } else {
-      mirrored = await sendDiscord(fmChannel, null, [mirror], null, { allowedMentions: { parse: [] } });
+      fmError = 'FM announcement route is muted or has no channel';
     }
-  } else if (wantFM) {
-    fmError = 'FM announcement route is muted or has no channel';
   }
 
   // An announcement sent to no faction that still posts to the FM Discord is an
@@ -323,8 +323,9 @@ export async function sendAnnouncement(configIds, message, postToFM = false, cha
   const logId = recordSend({ kind: 'announcement', actor, channelType: ct, message: text, postedToFM, results });
   logAudit(actor.id, actor.name, 'CREATE', 'announcement', logId,
     `${ok ? 'Sent' : 'FAILED'} ${sentTotal}/${results.length} ${label} channels${postedToFM ? ' + FM Discord' : ''}`, text.substring(0, 100));
+  const failureReported = await reportFailure({ kind: 'Announcement', actor, label, text, results });
 
-  const base = { sent: sentTotal, failed, total: results.length, postedToFM, fmOnly: wantFM && !targets.length, mirrored, channelType: ct, channelLabel: label, logId };
+  const base = { sent: sentTotal, failed, total: results.length, postedToFM, fmOnly: wantFM && !targets.length, failureReported, channelType: ct, channelLabel: label, logId };
   if (!ok) return { ok: false, error: failed.length === 1 && failed[0].channel_type === 'FM Discord' ? fmError || 'FM Discord post failed' : `Nothing was delivered (${failed.length} failed).`, ...base };
   return { ok: true, ...base };
 }
@@ -396,28 +397,15 @@ export async function sendICCommunication(configIds, link, message, channelType 
     );
   }
 
-  // FM IC log (policy 6): always filed, success or not, with the real outcome.
   const sent = results.filter(r => r.ok).length;
-  const mirrored = await sendPing('comms.ic.fm', '', {
-    embeds: [{
-      title: sent === results.length ? 'IC Communication Sent' : sent > 0 ? 'IC Communication partly delivered' : 'IC Communication FAILED — nothing delivered',
-      description: text || undefined,
-      color: EMBED_COLOR,
-      image: { url },
-      fields: [...deliveryFields(results), { name: 'Channel', value: label, inline: true }],
-      footer: { text: `Sent by ${actor.name}` },
-      timestamp: new Date().toISOString(),
-    }],
-    allowedMentions: { parse: [] },
-  });
-
   const failed = results.filter(r => !r.ok);
   const ok = sent > 0;
   const logId = recordSend({ kind: 'ic', actor, channelType: ct, message: text, link: url, results });
   logAudit(actor.id, actor.name, 'CREATE', 'ic_communication', logId,
     `IC ${ok ? 'sent' : 'FAILED'} ${sent}/${results.length} ${label} channels`, url.substring(0, 100));
+  const failureReported = await reportFailure({ kind: 'IC Communication', actor, label, text, results, image: url });
 
-  const base = { sent, failed, total: results.length, mirrored, channelType: ct, channelLabel: label, logId };
+  const base = { sent, failed, total: results.length, failureReported, channelType: ct, channelLabel: label, logId };
   if (!ok) return { ok: false, error: `Nothing was delivered (${failed.length} failed).`, ...base };
   return { ok: true, ...base };
 }
