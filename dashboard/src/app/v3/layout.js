@@ -49,11 +49,6 @@ export function navFor(auth) {
 function UserMenu({ auth, theme, onTheme }) {
   const [open, setOpen] = useState(false);
   const [staff, setStaff] = useState(null);
-  const pathname = usePathname();
-  const switchClassic = async () => {
-    const r = await fetch("/api/ui", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ui: "v2", from: pathname + window.location.search }) }).then(r => r.json()).catch(() => null);
-    window.location.href = r?.to || "/v2";
-  };
   const loadStaff = async () => { if (staff) return; const r = await fetch("/api/staff/impersonate").then(r => r.ok ? r.json() : []).catch(() => []); setStaff(r); };
   const impersonate = async (id) => { await fetch("/api/staff/impersonate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ discordId: id }) }); window.location.reload(); };
   const initial = (auth?.displayName || auth?.name || "?").slice(0, 1).toUpperCase();
@@ -66,7 +61,6 @@ function UserMenu({ auth, theme, onTheme }) {
       {open && (
         <div className="menu" role="menu" onMouseLeave={() => setOpen(false)}>
           <button onClick={onTheme}>{theme === "dark" ? "☀ Light theme" : "☾ Dark theme"}</button>
-          <button onClick={switchClassic}>↩ Switch to the classic site</button>
           <a href={MDB_URL} target="_blank" rel="noopener noreferrer">↗ Member database</a>
           {auth?.isOwner && !auth?._impersonating && (
             <>
@@ -102,10 +96,7 @@ export default function V3Layout({ children }) {
 
   const NAV = navFor(auth);
   const isOn = (it) => it.href === "/v3" ? pathname === "/v3" : pathname.startsWith(it.href);
-  const navTargets = [
-    ...NAV.map(it => ({ kind: "Page", label: it.label, href: it.href })),
-    { kind: "Settings", label: "Switch to the classic site", href: "/v2" },
-  ];
+  const navTargets = NAV.map(it => ({ kind: "Page", label: it.label, href: it.href }));
   const exitImpersonation = async () => { await fetch("/api/staff/impersonate", { method: "DELETE" }).catch(() => {}); window.location.reload(); };
   const phoneNav = NAV.filter(it => ["home", "factions", "work", "reviews", "storytelling"].includes(it.key)).slice(0, 5);
 

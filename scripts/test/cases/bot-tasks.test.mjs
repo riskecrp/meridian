@@ -13,7 +13,7 @@ const audit = () => queryOne('SELECT source, target_id, details FROM site_audit_
 const todo = (await import('../../../bot/commands/todo.js')).default;
 const todoRun = async (o) => { const i = fakeInteraction(o); await todo.execute(i); return i; };
 ok(/FM staff only/.test(replyText(await todoRun({ id: IDS.nobody, sub: 'list' }))), 'non-staff refused');
-{ const d = callOf(await todoRun({ id: IDS.l1, sub: 'list' }), 'reply').embeds[0].data.description; ok(/t1002/.test(d) && /t1001/.test(d) && !/t1003/.test(d) && /v2\/tasks\/t1002/.test(d), 'L1 list: assigned + team, no leadership task, v2 links'); }
+{ const d = callOf(await todoRun({ id: IDS.l1, sub: 'list' }), 'reply').embeds[0].data.description; ok(/t1002/.test(d) && /t1001/.test(d) && !/t1003/.test(d) && /v3\/work\/t1002/.test(d), 'L1 list: assigned + team, no leadership task, v3 links'); }
 ok(/t1003/.test(callOf(await todoRun({ id: IDS.l3, sub: 'list' }), 'reply').embeds[0].data.description), 'L3 list has leadership task');
 { const p = callOf(await todoRun({ id: IDS.et, sub: 'list' }), 'reply'); ok(p && !/t1003/.test(p.embeds?.[0]?.data?.description || p.content), 'ET may list, no leadership task'); }
 ok(/read-only/.test(replyText(await todoRun({ id: IDS.et, sub: 'create', opts: { description: 'ET task' } }))) && !queryOne("SELECT 1 FROM tasks WHERE description='ET task'"), 'ET create refused');
@@ -50,7 +50,7 @@ run("UPDATE tasks SET next_reminder = ? WHERE task_uid = 't1002'", [String(Date.
 run("INSERT INTO tasks (task_uid, description, target_id, target_type, claimed_by, created_by_id, created_by_name, status, next_reminder) VALUES ('rem-done','done task','x','User',?, ?, 'Lead Two','completed', ?)", [IDS.l1, IDS.l2, new Date(Date.now() - 1000).toISOString()]);
 run("INSERT INTO tasks (task_uid, description, target_id, target_type, claimed_by, created_by_id, created_by_name, status, next_reminder) VALUES ('rem-future','future task','x','User',?, ?, 'Lead Two','open', ?)", [IDS.l1, IDS.l2, new Date(Date.now() + 3600000).toISOString()]);
 { const client = fakeClient(); const sent = await runTaskReminders(client); const nr = queryOne("SELECT next_reminder FROM tasks WHERE task_uid='t1002'").next_reminder;
-  ok(sent === 1 && client.dms.length === 1 && client.dms[0].to === IDS.l1 && /v2\/tasks\/t1002/.test(client.dms[0].m), 'DMs the claimer of the one due open task'); ok(/^\d{4}-\d\d-\d\dT/.test(nr) && queryOne("SELECT next_reminder FROM tasks WHERE task_uid='rem-done'").next_reminder !== null, 'rescheduled as ISO; completed task untouched'); }
+  ok(sent === 1 && client.dms.length === 1 && client.dms[0].to === IDS.l1 && /v3\/work\/t1002/.test(client.dms[0].m), 'DMs the claimer of the one due open task'); ok(/^\d{4}-\d\d-\d\dT/.test(nr) && queryOne("SELECT next_reminder FROM tasks WHERE task_uid='rem-done'").next_reminder !== null, 'rescheduled as ISO; completed task untouched'); }
 eq(await runTaskReminders(fakeClient()), 0, 'nothing due afterwards'); pass('taskReminder');
 
 // ── dmHandler ──

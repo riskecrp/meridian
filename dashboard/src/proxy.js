@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { UI_COOKIE, pickUi, translatePath } from './lib/uiRoutes.js';
+import { translatePath } from './lib/uiRoutes.js';
 
-// The legacy /fm shell is retired and its pages deleted: every /fm link,
-// bookmark or old ping lands on its /v2 equivalent. The fm/**/actions.js
-// server actions remain; the v2 pages are built on them.
+// /v3 is the only site. The legacy /fm shell and the /v2 shell are retired and
+// their pages deleted: every /fm or /v2 link, bookmark or old Discord ping lands
+// on its /v3 equivalent (/fm goes via its /v2 address, then translatePath).
+// The fm/**/actions.js server actions remain; v3 is built on them.
 
 const FM_TO_V2 = {
   '/fm': '/v2',
@@ -66,7 +67,6 @@ export function proxy(request) {
   const fmSession     = request.cookies.get('meridian_session');
   const verifySession = request.cookies.get('meridian_verify_session');
 
-  const ui = pickUi(request.cookies.get(UI_COOKIE)?.value);
   if (pathname.startsWith('/fm') || pathname.startsWith('/v2') || pathname.startsWith('/v3')) {
     if (!fmSession) return NextResponse.redirect(new URL('/login', request.url));
   }
@@ -74,12 +74,13 @@ export function proxy(request) {
     const target = new URL(v2Target(pathname), request.url);
     // Keep any query the legacy link carried (?tab= on the hub pages, ?sop=, …) unless the target sets its own.
     request.nextUrl.searchParams.forEach((v, k) => { if (!target.searchParams.has(k)) target.searchParams.set(k, v); });
-    // Old links land in whichever shell this person uses.
-    const finalUrl = ui === 'v3' ? new URL(translatePath(target.pathname + target.search, 'v3'), request.url) : target;
-    return NextResponse.redirect(finalUrl, 308);
+    return NextResponse.redirect(new URL(translatePath(target.pathname + target.search, 'v3'), request.url), 308);
+  }
+  if (pathname === '/v2' || pathname.startsWith('/v2/')) {
+    return NextResponse.redirect(new URL(translatePath(pathname + request.nextUrl.search, 'v3'), request.url), 308);
   }
   if (pathname === '/login') {
-    if (fmSession) return NextResponse.redirect(new URL(`/${ui}`, request.url));
+    if (fmSession) return NextResponse.redirect(new URL('/v3', request.url));
   }
   if (pathname === '/verify') {
     if (!verifySession) return NextResponse.redirect(new URL('/verify/login', request.url));

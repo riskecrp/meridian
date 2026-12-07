@@ -1,16 +1,9 @@
-// Which shell a person sees, and how a path maps between the two.
+// How an old /v2 path maps onto /v3.
 //
-// /v2 is the current site (kept whole as the fallback); /v3 is the redesign.
-// The per-person choice is the `meridian_ui` cookie; the site-wide default is
-// NEXT_PUBLIC_UI_DEFAULT ('v3' unless set to 'v2'). Plain strings so the proxy
-// (edge) and client components can both import this.
-export const UI_COOKIE = 'meridian_ui';
-export const UI_DEFAULT = (process.env.NEXT_PUBLIC_UI_DEFAULT || 'v3') === 'v2' ? 'v2' : 'v3';
-
-/** 'v2' | 'v3' for a cookie value, falling back to the site default. */
-export function pickUi(cookieValue) {
-  return cookieValue === 'v2' || cookieValue === 'v3' ? cookieValue : UI_DEFAULT;
-}
+// /v3 is the only site. The /v2 pages are gone (retired 2026-12-07); the proxy
+// sends every /v2 (and /fm) link through translatePath, and server code that
+// still builds /v2 hrefs is translated on the way out. Plain strings so the
+// proxy (edge) and client components can both import this.
 
 // v2 path (no prefix) -> v3 path. Anything not listed keeps its path under the
 // other prefix. Query strings are carried over; the v3 pages accept the v2 tab ids.
@@ -64,6 +57,7 @@ function splitPath(full, prefix) {
 /** Translate /v2/... to /v3/... (or back). Dynamic routes (factions/<name>, tasks/<uid>) are handled by pattern. */
 export function translatePath(full, to) {
   const from = to === 'v3' ? '/v2' : '/v3';
+  if (full === `/${to}` || full.startsWith(`/${to}/`) || full.startsWith(`/${to}?`)) return full;   // already there
   const { rest, qs } = splitPath(full, from);
   const params = new URLSearchParams(qs);
   const tab = params.get('tab');

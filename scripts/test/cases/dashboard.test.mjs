@@ -105,7 +105,7 @@ as('tok-l1'); await failsWith(() => A.completeMyTask('t1003'), /not visible/, 'c
 log.length = 0; ok((await A.completeMyTask('t1001', 'done it')).ok, 'complete');
 { const row = queryOne("SELECT * FROM tasks WHERE task_uid='t1001'"); const p = pings(log);
   ok(row.status === 'completed' && row.completed_by_id === L1 && row.completion_note === 'done it' && row.next_reminder === null, 'row kept, soft completed');
-  ok(queryOne("SELECT count(*) c FROM task_questions WHERE task_uid='t1001'").c === 2 && p.length === 1 && /done it/.test(p[0].content) && /v2\/tasks\/t1001/.test(p[0].content), 'questions kept, creator pinged with note + link'); }
+  ok(queryOne("SELECT count(*) c FROM task_questions WHERE task_uid='t1001'").c === 2 && p.length === 1 && /done it/.test(p[0].content) && /v3\/work\/t1001/.test(p[0].content), 'questions kept, creator pinged with note + link'); }
 await failsWith(() => A.completeMyTask('t1001'), /already completed/, 'double complete'); await failsWith(() => A.claimMyTask('t1001'), /already completed/, 'claim completed');
 { const u = uids(await A.getMyTasks()); ok(!u.team.includes('t1001') && !u.me.includes('t1001'), 'gone from open lists'); }
 { const d = await A.getTaskDetail('t1001'); ok(d.ok && d.task.status === 'completed' && !d.can.claim && !d.can.complete && d.questions.length === 2, 'completed detail readable, no actions'); }

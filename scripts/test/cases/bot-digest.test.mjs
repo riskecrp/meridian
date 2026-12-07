@@ -29,8 +29,8 @@ for (const k of ['leadership.digest', 'rp.verify_nudge', 'review.vote_nudge', 'o
 { const d = buildDigest(); eq(d.total, 0, 'fresh seed: nothing older than 7 days'); ok(/Nothing is waiting/.test(digestEmbed(d).description) && !digestEmbed(d).fields, 'empty digest says so'); }
 { const d = buildDigest({ now: Date.now() + 8 * D }); const kinds = d.groups.map(g => g.kind);
   eq(JSON.stringify(kinds), JSON.stringify(['approval', 'question', 'task', 'promotion']), '8 days later: the four fresh items are grouped by kind in fixed order');
-  const appr = d.groups.find(g => g.kind === 'approval').items[0]; ok(appr.id === 1 && appr.faction === 'The Vanguard' && /NPC: Big Smoke/.test(appr.title) && appr.ageDays === 8 && appr.href === 'http://localhost:3000/v2/leadership?tab=approvals', 'approval item: faction, title, age, approvals link');
-  const task = d.groups.find(g => g.kind === 'task').items; ok(task.length === 1 && task[0].id === 't1003' && task[0].href.endsWith('/v2/tasks/t1003'), 'only the leadership-role task counts (guide-role t1001 does not)');
+  const appr = d.groups.find(g => g.kind === 'approval').items[0]; ok(appr.id === 1 && appr.faction === 'The Vanguard' && /NPC: Big Smoke/.test(appr.title) && appr.ageDays === 8 && appr.href === 'http://localhost:3000/v3?panel=queue', 'approval item: faction, title, age, approvals link');
+  const task = d.groups.find(g => g.kind === 'task').items; ok(task.length === 1 && task[0].id === 't1003' && task[0].href.endsWith('/v3/work/t1003'), 'only the leadership-role task counts (guide-role t1001 does not)');
   const q = d.groups.find(g => g.kind === 'question').items[0]; ok(/Which notes exactly/.test(q.title) && q.who === 'Guide One', 'unanswered question carries the text and asker');
   const promo = d.groups.find(g => g.kind === 'promotion').items[0]; ok(promo.faction === 'Harbor Syndicate' && /Tier 4/.test(promo.title) && /Harbor%20Syndicate\?tab=review/.test(promo.href), 'staged promotion links the faction review tab');
   const e = digestEmbed(d); ok(e.fields.length === 4 && /\(1\)$/.test(e.fields[0].name) && /\*\*The Vanguard\*\* — NPC: Big Smoke.*8d.*\[open\]\(http:\/\/localhost:3000/.test(e.fields[0].value), 'embed: one field per group, lines with age and link'); }
@@ -43,7 +43,7 @@ run("INSERT INTO site_audit_log (actor_id, actor_name, action, target_type, targ
 run("INSERT INTO faction_reviews (faction_id, faction_name, review_month, recommendation, status, submitted_by, created_at, updated_at) VALUES (2,'Los Santos Kings',?, 'Promote','Confirmed Promote','Lead Two',?,?)", [new Date().toISOString().slice(0, 7), agoIso(12 * D), agoIso(10 * D)]);
 run("INSERT INTO deletion_requests (requested_by, discord_id, content_type, original_text, target_row_id, target_table, created_at) VALUES ('Guide One', ?, 'intel', 'Rumoured to be moving weapons', 1, 'intel_notes', ?)", [IDS.l1, agoIso(9 * D)]);
 { const d = buildDigest(); eq(JSON.stringify(d.groups.map(g => [g.kind, g.items.length])), JSON.stringify([['execute', 1], ['verify', 1], ['feedback', 1], ['deletion', 1]]), 'execute (audit age 9d), verify (48h rule, 3d), feedback (10d), deletion (9d) — the fresh items still excluded');
-  const v = d.groups.find(g => g.kind === 'verify').items[0]; ok(v.id === execVerify && v.ageDays === 3 && v.href === 'http://localhost:3000/v2/leadership?tab=queue', 'verify item links the queue tab');
+  const v = d.groups.find(g => g.kind === 'verify').items[0]; ok(v.id === execVerify && v.ageDays === 3 && v.href === 'http://localhost:3000/v3', 'verify item links the queue tab');
   const x = d.groups.find(g => g.kind === 'execute').items[0]; ok(x.id === execDone && x.ageDays === 9, 'RP_DONE age comes from the audit row, not created_at');
   ok(buildDigest({ verifyHours: 96 }).groups.every(g => g.kind !== 'verify'), 'verify cutoff is configurable'); }
 // Sending: one embed on the route; a muted route posts nothing and says so.
@@ -58,7 +58,7 @@ const ins = (resolvedAgo, { nudgedAgo = null, verified = false, requester = IDS.
 const due = ins(3 * D), fresh = ins(1 * D), nudgedRecently = ins(5 * D, { nudgedAgo: 1 * D }), nudgedLongAgo = ins(5 * D, { nudgedAgo: 3 * D }), verified = ins(6 * D, { verified: true }), noRequester = ins(6 * D, { requester: '' });
 eq(JSON.stringify(unverifiedForNudge().map(r => r.id)), JSON.stringify([nudgedLongAgo, due]), 'selection: executed > 48h, unverified, never nudged or nudged > 48h ago, with a requester');
 { const client = fakeClient({}); log.length = 0; const r = await verifyNudgeTick(client);
-  ok(r.candidates === 2 && r.dm === 2 && r.channel === 0 && client.dms.length === 2 && client.dms.every(d => d.to === IDS.l2) && /verify in game/.test(client.dms[0].m.content) && /\/v2\/leadership\?tab=queue/.test(client.dms[0].m.content) && new RegExp(`Request #${due}`).test(client.dms.map(d => d.m.content).join()), 'both due requests DMed to the requester with the queue link');
+  ok(r.candidates === 2 && r.dm === 2 && r.channel === 0 && client.dms.length === 2 && client.dms.every(d => d.to === IDS.l2) && /verify in game/.test(client.dms[0].m.content) && /localhost:3000\/v3\b/.test(client.dms[0].m.content) && new RegExp(`Request #${due}`).test(client.dms.map(d => d.m.content).join()), 'both due requests DMed to the requester with the queue link');
   const rows = Object.fromEntries(query('SELECT id, verify_nudged_at, verified_at, status FROM pending_executions WHERE id > 2').map(x => [x.id, x]));
   ok(rows[due].verify_nudged_at && rows[nudgedLongAgo].verify_nudged_at > agoIso(60000) && rows[fresh].verify_nudged_at === null && rows[nudgedRecently].verify_nudged_at < agoIso(23 * H) && rows[verified].verify_nudged_at === null && rows[noRequester].verify_nudged_at === null, 'verify_nudged_at written for the two nudged rows only');
   ok(Object.values(rows).every(x => x.status === 'EXECUTED' && (x.id === verified ? !!x.verified_at : x.verified_at === null)), 'no workflow state changed'); ok(pings(log).length === 0 && /2 due; 2 by DM, 0 in channel/.test(sync('rp_verify_nudge').last_detail), 'nothing in channel; sync recorded');
@@ -77,7 +77,7 @@ const PANEL = [{ id: IDS.l3, name: 'x' }, { id: IDS.owner, name: 'y' }];
   eq(missingVotes('2026-10', [{ id: IDS.owner, name: 'y' }]).length, 1, 'an L3 without the FM Leadership role is not a voter');
   eq(missingVotes('2026-10').length, 0, 'no voters → nobody'); eq(missingVotes('2026-10', [{ id: IDS.nobody, name: 'Discord Name' }])[0].leaderName, 'Discord Name', 'role holder with no staff row uses the Discord name');
   run("INSERT INTO leadership_personal_notes (faction_id, faction_name, author_id, author_name, review_month, note, status) VALUES (2,'Los Santos Kings',?,'Mgmt Three','2026-10','fine','')", [IDS.l3]); eq(missingVotes('2026-10', PANEL).length, 1, 'any note row for the faction-month counts as having voted'); eq(missingVotes('2026-10', PANEL)[0].leaderName, 'Risk (owner)', 'Risk still missing');
-  eq(missingVotes('2026-12', PANEL).length, 0, 'a month without reviews has nothing to vote on'); }
+  eq(missingVotes('2020-01', PANEL).length, 0, 'a month without reviews has nothing to vote on'); }
 { process.env.GUILD_ID ||= '1457188814916423855'; const role = queryOne("SELECT role_id FROM discord_roles WHERE key='fm_leadership'").role_id;
   const mem = (id, roles, bot = false) => [id, { id, displayName: 'D' + id.slice(-2), user: { bot }, roles: { cache: new Map(roles.map(r => [r, {}])) } }];
   const guildClient = (members) => Object.assign(fakeClient({}), { guilds: { fetch: async (gid) => { if (gid !== process.env.GUILD_ID) throw new Error('wrong guild'); return { members: { fetch: async () => new Map(members) } }; } } });
@@ -89,11 +89,11 @@ const PANEL = [{ id: IDS.l3, name: 'x' }, { id: IDS.owner, name: 'y' }];
   const u = fakeClient({}); log.length = 0; const n = await reviewVoteNudge(u, { now: new Date('2026-10-12T10:00:00Z') });
   ok(n.error && u.dms.length === 0 && pings(log).length === 0 && /could not read FM Leadership/.test(sync('review_vote_nudge').last_error), 'role unreadable → nothing sent, failure recorded'); }
 { const client = fakeClient({}); log.length = 0; const r = await reviewVoteNudge(client, { now: new Date('2026-10-12T10:00:00Z'), voters: PANEL });
-  ok(r.month === '2026-10' && r.leaders === 1 && r.dm === 1 && client.dms.length === 1 && client.dms[0].to === IDS.owner && /2 factions/.test(client.dms[0].m.content) && /\*\*The Vanguard\*\*/.test(client.dms[0].m.content) && /\*\*Los Santos Kings\*\*/.test(client.dms[0].m.content) && /\/v2\/leadership\?tab=reviews/.test(client.dms[0].m.content), 'one DM listing both factions, with the reviews link'); ok(pings(log).length === 0 && /1 leader\(s\) behind; 1 by DM/.test(sync('review_vote_nudge').last_detail), 'sync recorded, no channel post');
+  ok(r.month === '2026-10' && r.leaders === 1 && r.dm === 1 && client.dms.length === 1 && client.dms[0].to === IDS.owner && /2 factions/.test(client.dms[0].m.content) && /\*\*The Vanguard\*\*/.test(client.dms[0].m.content) && /\*\*Los Santos Kings\*\*/.test(client.dms[0].m.content) && /\/v3\/reviews/.test(client.dms[0].m.content), 'one DM listing both factions, with the reviews link'); ok(pings(log).length === 0 && /1 leader\(s\) behind; 1 by DM/.test(sync('review_vote_nudge').last_detail), 'sync recorded, no channel post');
   const bad = fakeClient({ users: { [IDS.owner]: false } }); log.length = 0; const f = await reviewVoteNudge(bad, { now: new Date('2026-10-12T10:00:00Z'), voters: PANEL }); const p = pings(log);
   ok(f.channel === 1 && p.length === 1 && p[0].ch === route('review.vote_nudge').channel_id && p[0].content.startsWith(`<@${IDS.owner}>`), 'DM failure → channel post mentioning the leader');
   mute('review.vote_nudge', true); log.length = 0; const m = await reviewVoteNudge(fakeClient({}), { now: new Date('2026-10-12T10:00:00Z'), voters: PANEL }); mute('review.vote_nudge', false); ok(m.muted && pings(log).length === 0, 'muted route sends nothing');
-  eq((await reviewVoteNudge(fakeClient({}), { now: new Date('2026-12-12T10:00:00Z'), voters: PANEL })).leaders, 0, 'nothing reviewed this month → nobody nudged'); }
+  eq((await reviewVoteNudge(fakeClient({}), { now: new Date('2020-01-12T10:00:00Z'), voters: PANEL })).leaders, 0, 'nothing reviewed this month → nobody nudged'); }
 section('review vote nudge');
 
 // ── health classification ──
@@ -108,7 +108,7 @@ srow('j_ok', 60, { okAgo: 10 * 60000 }); srow('j_late', 60, { okAgo: 4 * H, runA
 // Alerts fire on change only; recovery is announced once.
 const state = new Map();
 { log.length = 0; const r = await healthAlertTick({ state }); const p = pings(log);
-  ok(r.alerts.length === 3 && r.sent === 3 && p.length === 1 && p[0].ch === route('ops.health').channel_id && /🔴 \*\*j_fail\*\* failing — 3 failures in a row: boom/.test(p[0].content) && /🟠 \*\*j_late\*\* late — no successful run for 4h \(expected every 60 min\)/.test(p[0].content) && /j_never/.test(p[0].content) && /\/v2\/admin\?tab=audit/.test(p[0].content), 'first pass: one post naming the late and failing jobs');
+  ok(r.alerts.length === 3 && r.sent === 3 && p.length === 1 && p[0].ch === route('ops.health').channel_id && /🔴 \*\*j_fail\*\* failing — 3 failures in a row: boom/.test(p[0].content) && /🟠 \*\*j_late\*\* late — no successful run for 4h \(expected every 60 min\)/.test(p[0].content) && /j_never/.test(p[0].content) && /\/v3\/settings\?tab=audit/.test(p[0].content), 'first pass: one post naming the late and failing jobs');
   log.length = 0; const again = await healthAlertTick({ state }); ok(again.alerts.length === 0 && pings(log).length === 0, 'second pass: same state, nothing repeated');
   run("UPDATE sync_status SET last_ok_at = ?, consecutive_failures = 0, last_error = '' WHERE job = 'j_late'", [agoIso(60000)]); log.length = 0; const rec = await healthAlertTick({ state }); const q = pings(log);
   ok(rec.alerts.length === 1 && rec.alerts[0].kind === 'recovered' && q.length === 1 && /✅ \*\*j_late\*\* recovered/.test(q[0].content) && !/j_fail/.test(q[0].content), 'recovery announced once, still-broken jobs not repeated');

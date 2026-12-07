@@ -59,7 +59,7 @@ discord = { roles: ['other'], memberOk: true }; { const saved = process.env.VERI
 globalThis.__cookies = {}; await CB.GET(req()); const live = jar().meridian_verify_session; ok(!!VS.validateVerifySession(live), 'token valid before logout');
 { const r = await LO.GET({ headers: new Headers({ host: 'localhost:3000' }) }); ok(/\/verify\/login$/.test(loc(r)) && !jar().meridian_verify_session, 'logout clears cookie'); eq(VS.validateVerifySession(live), null, 'logout revokes server-side'); }
 ok(/\/verify\/login$/.test(loc(await LO.GET({ headers: new Headers({ host: 'localhost:3000' }) }))), 'logout without cookie');
-globalThis.__cookies = { meridian_session: 'tok-l3' }; { const r = await IMP.GET({ headers: new Headers({ host: 'localhost:3000' }) }); ok(/\/v2$/.test(loc(r)) && !jar().meridian_verify_session, 'impersonate: non-owner → /v2'); }
+globalThis.__cookies = { meridian_session: 'tok-l3' }; { const r = await IMP.GET({ headers: new Headers({ host: 'localhost:3000' }) }); ok(/\/v3$/.test(loc(r)) && !jar().meridian_verify_session, 'impersonate: non-owner → /v3'); }
 globalThis.__cookies = { meridian_session: 'tok-owner' }; { const r = await IMP.GET({ headers: new Headers({ host: 'localhost:3000' }) }); ok(/\/verify$/.test(loc(r)) && VS.validateVerifySession(jar().meridian_verify_session)?.discord_id === '738214924760907907', 'impersonate: owner gets a revocable verify session'); } pass('oauth / logout / impersonate');
 
 // ── /api/notify ──

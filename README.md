@@ -116,7 +116,7 @@ Day-to-day reference — only relevant with access to the box it runs on.
 
 | Path | What |
 |---|---|
-| `dashboard/` | the website (Next.js 16). Two shells share one set of server actions (`src/app/fm/**/actions.js`): `src/app/v3/` is the redesign and default, `src/app/v2/` the classic site kept as the fallback; people switch from their user menu, `NEXT_PUBLIC_UI_DEFAULT` sets the default. Old `/fm` links redirect. |
+| `dashboard/` | the website (Next.js 16). One shell, `src/app/v3/`, built on the shared server actions (`src/app/fm/**/actions.js`). The classic `src/app/v2/` site was retired 2026-12-07: its pages are gone and every `/v2` or `/fm` link redirects to the v3 page (`src/lib/uiRoutes.js`); the v2 modules v3 still imports (admin views, `actions.js`, `TopTools.js`, …) stay where they are. |
 | `bot/` | the Discord bot (discord.js: commands, schedulers, message capture) |
 | `shared/` | database + Discord helpers used by both |
 | `schema.sql` | reference list of every table (regenerated, not hand-edited) |

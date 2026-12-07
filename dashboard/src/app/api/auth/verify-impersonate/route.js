@@ -16,7 +16,7 @@ export async function GET(request) {
   const session = validateSession(token);
 
   if (!session || !isOwner(session.discord_id)) {
-    return NextResponse.redirect(new URL('/v2', origin));
+    return NextResponse.redirect(new URL('/v3', origin));
   }
 
   let verifyToken;

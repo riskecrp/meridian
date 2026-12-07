@@ -116,13 +116,17 @@ export async function sendPingVia(client, key, payload, { alt = false } = {}) {
 
 /** Dashboard URLs used inside pings. One place, built from BASE_URL. */
 export const urls = {
-  task: (uid) => `${BASE_URL}/v2/tasks/${encodeURIComponent(uid)}`,
-  approvals: () => `${BASE_URL}/v2/leadership?tab=approvals`,
-  faction: (name, tab) => `${BASE_URL}/v2/factions/${encodeURIComponent(name)}${tab ? `?tab=${tab}` : ''}`,
-  reviews: () => `${BASE_URL}/v2/leadership?tab=reviews`,
-  documents: (title) => `${BASE_URL}/v2/story?tab=docs${title ? `&sop=${encodeURIComponent(title)}` : ''}`,
-  library: (tab) => `${BASE_URL}/v2/story?tab=${tab || 'scenes'}`,
-  home: () => `${BASE_URL}/v2`,
+  task: (uid) => `${BASE_URL}/v3/work/${encodeURIComponent(uid)}`,
+  approvals: () => `${BASE_URL}/v3?panel=queue`,
+  faction: (name, tab) => `${BASE_URL}/v3/factions/${encodeURIComponent(name)}${tab ? `?tab=${tab}` : ''}`,
+  reviews: () => `${BASE_URL}/v3/reviews`,
+  documents: (title) => `${BASE_URL}/v3/library?tab=docs${title ? `&sop=${encodeURIComponent(title)}` : ''}`,
+  // Scene work (scenes · scenelogs · changelog · npcs) lives on Storytelling; reference tabs on Library.
+  library: (tab) => {
+    const t = tab || 'scenes';
+    return `${BASE_URL}/v3/${['scenes', 'scenelogs', 'changelog', 'npcs'].includes(t) ? 'storytelling' : 'library'}?tab=${t}`;
+  },
+  home: () => `${BASE_URL}/v3`,
 };
 
 /**

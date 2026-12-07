@@ -26,7 +26,7 @@ const DAY = 86400000;
 const tsMs = (v) => parseDate(v)?.getTime() ?? null;
 const ageDays = (since, nowMs) => { const t = tsMs(since); return t == null ? null : Math.max(0, Math.floor((nowMs - t) / DAY)); };
 const nowMsOf = (now) => (now instanceof Date ? now.getTime() : Number(now) || Date.now());
-const queueUrl = () => `${BASE_URL}/v2/leadership?tab=queue`;
+const queueUrl = () => `${BASE_URL}/v3`;
 
 const KINDS = [
   ['approval', 'RP requests awaiting approval'],

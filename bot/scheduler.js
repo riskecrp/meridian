@@ -141,7 +141,7 @@ export async function healthAlertTick({ now = Date.now(), state = healthState } 
     const alerts = diffHealth(state, report).filter(a => a.job.job !== 'ops_health');
     out.alerts = alerts;
     if (alerts.length) {
-      const content = `🩺 **Job health** — ${alerts.length} change${alerts.length === 1 ? '' : 's'}\n${alerts.map(alertLine).join('\n')}\n${BASE_URL}/v2/admin?tab=audit`;
+      const content = `🩺 **Job health** — ${alerts.length} change${alerts.length === 1 ? '' : 's'}\n${alerts.map(alertLine).join('\n')}\n${BASE_URL}/v3/settings?tab=audit`;
       const sent = await sendPing('ops.health', content);
       if (!sent) { recordSyncFail('ops_health', `${alerts.length} alert(s) could not be posted`); for (const a of alerts) state.delete(a.job.job); return out; }
       out.sent = alerts.length;

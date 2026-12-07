@@ -37,15 +37,15 @@ as('tok-expired'); await rejects(() => A.getLeadershipQueue(), 'AUTH_REQUIRED', 
 as('tok-l3');
 const q3 = await A.getLeadershipQueue();
 ok(Array.isArray(q3.items) && q3.counts && q3.counts.total === q3.items.length, 'shape');
-for (const it of q3.items) ok(['approval', 'execute', 'verify', 'feedback', 'deletion', 'question', 'task', 'promotion'].includes(it.kind) && typeof it.ageDays === 'number' && typeof it.href === 'string' && it.href.startsWith('/v2') && 'title' in it && 'faction' in it && 'factionId' in it && 'since' in it && 'actor' in it, `item shape ${it.kind}#${it.id}`);
+for (const it of q3.items) ok(['approval', 'execute', 'verify', 'feedback', 'deletion', 'question', 'task', 'promotion'].includes(it.kind) && typeof it.ageDays === 'number' && typeof it.href === 'string' && it.href.startsWith('/v3') && 'title' in it && 'faction' in it && 'factionId' in it && 'since' in it && 'actor' in it, `item shape ${it.kind}#${it.id}`);
 eq(byKind(q3, 'approval').map(i => i.id).join(), '1', 'approval = seed PENDING #1');
 eq(byKind(q3, 'execute').map(i => i.id).join(), String(eExec), 'execute = RP_DONE row');
 { const v = byKind(q3, 'verify'); eq(v.map(i => i.id).sort().join(), [eVer1, eVer4].sort().join(), 'verify = unverified executed rows only');
   const v1 = v.find(i => i.id === eVer1); ok(v1.overdue === true && v1.ageDays === 3 && v1.canVerify === true && v1.faction === 'The Vanguard', 'verify #1 overdue after 48h, 3 days old');
   ok(v.find(i => i.id === eVer4).overdue === false, 'verify #4 fresh'); }
-{ const f = byKind(q3, 'feedback'); eq(f.map(i => i.factionId).sort().join(), '1,4', 'feedback = confirmed, unsent, this month'); ok(f[0].href.includes('/v2/factions/') && f[0].href.includes('tab=review') && f.find(i => i.factionId === 1).ageDays === 8, 'feedback href + age'); }
+{ const f = byKind(q3, 'feedback'); eq(f.map(i => i.factionId).sort().join(), '1,4', 'feedback = confirmed, unsent, this month'); ok(f[0].href.includes('/v3/factions/') && f[0].href.includes('tab=review') && f.find(i => i.factionId === 1).ageDays === 8, 'feedback href + age'); }
 eq(byKind(q3, 'deletion').length, 1, 'deletion'); eq(byKind(q3, 'deletion')[0].ageDays, 12, 'deletion age');
-{ const qs = byKind(q3, 'question'); eq(qs.length, 2, 'two unanswered questions'); ok(qs.every(i => i.href.startsWith('/v2/tasks/')), 'question href → task'); }
+{ const qs = byKind(q3, 'question'); eq(qs.length, 2, 'two unanswered questions'); ok(qs.every(i => i.href.startsWith('/v3/work/')), 'question href → task'); }
 { const t = byKind(q3, 'task'); eq(t.map(i => i.id).join(), 't1003', 'unclaimed leadership-role task'); eq(t[0].targetLabel, 'FM Leadership', 'target label'); }
 { const p = byKind(q3, 'promotion'); eq(p.map(i => i.factionId).join(), '4', 'staged promotion'); ok(p[0].ageDays === 20 && p[0].targetTier === 4 && p[0].currentTier === 3, 'promotion age from PROMO_STAGED + tiers'); }
 eq(q3.counts.approval + q3.counts.execute + q3.counts.verify + q3.counts.feedback + q3.counts.deletion + q3.counts.question + q3.counts.task + q3.counts.promotion, q3.counts.total, 'counts add up');

@@ -90,7 +90,7 @@ export async function GET(request) {
     // Audit log
     logAudit(user.id, displayName, 'LOGIN', 'session', null, displayName, 'Level ' + clearance + ' login');
 
-    return NextResponse.redirect(new URL('/v2', origin));
+    return NextResponse.redirect(new URL('/v3', origin));
   } catch (err) {
     console.error("Auth Error:", err);
     return NextResponse.redirect(new URL('/login?error=server_error', request.url));

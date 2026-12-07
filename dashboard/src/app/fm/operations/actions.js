@@ -481,9 +481,9 @@ export async function getUnverifiedExecutions() {
 // item offers is the existing gated mutation for that record.
 const VERIFY_OVERDUE_HOURS = 48;
 const QUEUE_KINDS = ['approval', 'execute', 'verify', 'feedback', 'deletion', 'question', 'task', 'promotion'];
-// Hrefs are paths into /v2 (the shared urls.* are absolute; the dashboard links relatively).
-const v2Path = (abs) => String(abs || '').replace(BASE_URL, '') || '/v2';
-function queueItem(kind, id, title, { faction = '', factionId = null, since = null, href = '/v2', actor = '', ...extra } = {}) {
+// Hrefs are paths into /v3 (the shared urls.* are absolute; the dashboard links relatively).
+const sitePath = (abs) => String(abs || '').replace(BASE_URL, '') || '/v3';
+function queueItem(kind, id, title, { faction = '', factionId = null, since = null, href = '/v3', actor = '', ...extra } = {}) {
   const sinceIso = since ? toIso(since) : null;
   const ageDays = sinceIso ? Math.max(0, Math.floor((Date.now() - parseDate(sinceIso).getTime()) / 86400000)) : 0;
   return { kind, id, title, faction, factionId, ageDays, since: sinceIso, href, actor, ...extra };
@@ -508,7 +508,7 @@ export async function getLeadershipQueue() {
     WHERE pe.status IN ('PENDING', 'RP_DONE') OR (pe.status = 'EXECUTED' AND pe.verified_at IS NULL) ORDER BY pe.created_at ASC`);
   for (const r of rpRows) {
     const title = `${r.execution_type}: ${r.old_value} → ${r.new_value}`;
-    const base = { faction: r.faction_name, factionId: r.faction_id, href: v2Path(urls.approvals()), actor: r.requested_by, status: r.status, requesterId: r.requester_id, executionType: r.execution_type };
+    const base = { faction: r.faction_name, factionId: r.faction_id, href: sitePath(urls.approvals()), actor: r.requested_by, status: r.status, requesterId: r.requester_id, executionType: r.execution_type };
     if (r.status === 'PENDING' && inScope(r.faction_id)) items.push(queueItem('approval', r.id, title, { ...base, since: r.created_at }));
     else if (r.status === 'RP_DONE' && inScope(r.faction_id)) items.push(queueItem('execute', r.id, title, { ...base, since: r.created_at, note: r.rp_note || '' }));
     else if (r.status === 'EXECUTED' && (inScope(r.faction_id) || r.requester_id === actor.id)) {
@@ -523,13 +523,13 @@ export async function getLeadershipQueue() {
   for (const r of query(`SELECT fr.*, f.name AS fname FROM faction_reviews fr JOIN factions f ON f.id = fr.faction_id
       WHERE fr.review_month = ? AND fr.status LIKE 'Confirmed %' AND fr.feedback_sent_at IS NULL AND f.archived = 0 ORDER BY fr.updated_at ASC`, [month])) {
     if (!inScope(r.faction_id)) continue;
-    items.push(queueItem('feedback', r.id, `Send ${month} feedback — ${r.status}`, { faction: r.fname, factionId: r.faction_id, since: r.updated_at || r.created_at, href: v2Path(urls.faction(r.fname, 'review')), actor: r.reviewer_name || r.submitted_by, reviewMonth: month, status: r.status }));
+    items.push(queueItem('feedback', r.id, `Send ${month} feedback — ${r.status}`, { faction: r.fname, factionId: r.faction_id, since: r.updated_at || r.created_at, href: sitePath(urls.faction(r.fname, 'review')), actor: r.reviewer_name || r.submitted_by, reviewMonth: month, status: r.status }));
   }
 
   // Deletion requests (resolving is L3 only).
   if (isL3) {
     for (const d of query("SELECT * FROM deletion_requests WHERE status = 'PENDING' ORDER BY created_at ASC")) {
-      items.push(queueItem('deletion', d.id, `Delete ${d.content_type}: ${(d.original_text || '').slice(0, 90)}`, { since: d.created_at, href: v2Path(urls.approvals()), actor: d.requested_by, contentType: d.content_type }));
+      items.push(queueItem('deletion', d.id, `Delete ${d.content_type}: ${(d.original_text || '').slice(0, 90)}`, { since: d.created_at, href: sitePath(urls.approvals()), actor: d.requested_by, contentType: d.content_type }));
     }
   }
 
@@ -537,7 +537,7 @@ export async function getLeadershipQueue() {
   for (const q of query(`SELECT q.*, t.description, t.created_by_id, t.created_by_name, t.target_type, t.target_id FROM task_questions q JOIN tasks t ON t.task_uid = q.task_uid
       WHERE q.answer IS NULL AND t.status = 'open' ORDER BY q.asked_at ASC`)) {
     if (!isL3 && q.created_by_id !== actor.id) continue;
-    items.push(queueItem('question', q.id, q.question, { since: q.asked_at, href: v2Path(urls.task(q.task_uid)), actor: q.asked_by_name, taskUid: q.task_uid, taskDescription: q.description, creator: q.created_by_name }));
+    items.push(queueItem('question', q.id, q.question, { since: q.asked_at, href: sitePath(urls.task(q.task_uid)), actor: q.asked_by_name, taskUid: q.task_uid, taskDescription: q.description, creator: q.created_by_name }));
   }
 
   // Unclaimed tasks addressed to the leadership roles.
@@ -547,7 +547,7 @@ export async function getLeadershipQueue() {
     if (roles.length) {
       const ph = roles.map(() => '?').join(',');
       for (const t of query(`SELECT * FROM tasks WHERE status = 'open' AND target_type = 'Role' AND target_id IN (${ph}) AND (claimed_by = 'None' OR claimed_by = '') ORDER BY created_at ASC`, roles)) {
-        items.push(queueItem('task', t.task_uid, t.description, { since: t.created_at, href: v2Path(urls.task(t.task_uid)), actor: t.created_by_name, targetLabel: t.target_id === r.gameAffairs ? 'Game Affairs' : 'FM Leadership' }));
+        items.push(queueItem('task', t.task_uid, t.description, { since: t.created_at, href: sitePath(urls.task(t.task_uid)), actor: t.created_by_name, targetLabel: t.target_id === r.gameAffairs ? 'Game Affairs' : 'FM Leadership' }));
       }
     }
   }
@@ -558,7 +558,7 @@ export async function getLeadershipQueue() {
     let p = null; try { p = JSON.parse(f.pending_promo); } catch { p = f.pending_promo; }
     const tier = toInt(p && typeof p === 'object' ? p.tier : p, { min: 0, max: 9 });
     const staged = queryOne("SELECT created_at FROM faction_history WHERE faction_id = ? AND action_type = 'PROMO_STAGED' ORDER BY created_at DESC, id DESC LIMIT 1", [f.id]);
-    items.push(queueItem('promotion', f.id, `Promotion staged: T${f.tier} → T${tier ?? '?'}`, { faction: f.name, factionId: f.id, since: staged?.created_at || f.updated_at, href: v2Path(urls.faction(f.name, 'review')), actor: '', currentTier: f.tier, targetTier: tier }));
+    items.push(queueItem('promotion', f.id, `Promotion staged: T${f.tier} → T${tier ?? '?'}`, { faction: f.name, factionId: f.id, since: staged?.created_at || f.updated_at, href: sitePath(urls.faction(f.name, 'review')), actor: '', currentTier: f.tier, targetTier: tier }));
   }
 
   const order = Object.fromEntries(QUEUE_KINDS.map((k, i) => [k, i]));
